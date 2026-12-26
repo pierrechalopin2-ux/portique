@@ -2,13 +2,15 @@
 
 [Ouvrir Portique](https://pierrechalopin2-ux.github.io/portique/) · [Installation sur iPhone](https://pierrechalopin2-ux.github.io/portique/?installer=1)
 
-Portique propose une lecture quotidienne de philosophie et une bibliothèque de 315 passages issus de 66 œuvres. Les 42 séances et les 29 thèmes permettent aussi de suivre un fil de lecture. Les traductions et les résumés servent à la découverte. Pour une citation, consulter l’édition de référence.
+Portique 1.2 propose 315 passages de philosophie, 157 passages de lettres et 72 repères de culture générale. La bibliothèque regroupe ces trois rubriques. Les 42 séances de lecture et les 40 thèmes permettent de suivre un fil. Avant de citer un passage, consulter l’édition de référence.
+
+L’onglet **Méditer** propose 16 séances de 3 à 15 minutes. Sur huit semaines, chaque séance revient trois fois. Le minuteur se met en pause quand on quitte l’application.
 
 ## Lire hors ligne
 
 Dans Safari, ouvrir Portique, toucher **Partager** puis **Sur l’écran d’accueil**. Activer **Ouvrir comme app web** si l’option apparaît et toucher **Ajouter**. Ouvrir une première fois l’icône avec une connexion. Dans les réglages, attendre la mention « Installée et prête sans réseau ».
 
-Les favoris, la progression et les réglages sont conservés dans le stockage local de l’application. Une installation depuis une autre adresse possède son propre historique.
+Les favoris, la progression et les réglages restent dans le stockage local de l’application. Une installation depuis une autre adresse possède son propre historique. Pour vérifier la version sans changer d’icône, ouvrir **Aujourd’hui → Réglages → Vérifier la mise à jour** avec une connexion.
 
 ## Mettre à jour le site
 

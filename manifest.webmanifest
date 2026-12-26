@@ -1,7 +1,7 @@
 {
   "name": "Portique",
   "short_name": "Portique",
-  "description": "La philosophie à lire chaque jour, hors ligne.",
+  "description": "Philosophie, lettres, culture générale et méditations guidées, même hors ligne.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

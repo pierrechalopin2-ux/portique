@@ -1,9 +1,9 @@
 // Liste et version produites par preparer.py
-const VERSION = "portique-7396203d369423";
+const VERSION = "portique-2df53145290399";
 const FICHIERS = [
   "./",
-  "app.js?v=a8eafb1466d7",
-  "data.js?v=706347e730c4",
+  "app.js?v=a42f4279678d",
+  "data.js?v=f3c6868465bf",
   "manifest.webmanifest",
   "installation.png",
   "icons/icon-180.png",
@@ -65,8 +65,8 @@ self.addEventListener('message', e => {
   })());
 });
 
-// La connexion en ligne reste gérée par l'hébergeur. En cas de coupure,
-// seule l'adresse de Portique peut ouvrir la page de lecture enregistrée.
+// Au démarrage, revalider l'accueil. Les autres demandes de la page
+// (vérification de mise à jour) consultent uniquement le réseau.
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -74,10 +74,13 @@ self.addEventListener('fetch', e => {
   if (u.origin !== self.location.origin) return;
   u.hash = '';
   u.searchParams.delete('installer');
-  if (!urls.has(u.href)) return;
+  if (!urls.has(u.href) || (u.href === accueil && req.mode !== 'navigate')) return;
   e.respondWith((async () => {
     if (u.href === accueil && req.mode === 'navigate') {
-      try { return await fetch(req); } catch { /* coupure réseau */ }
+      try {
+        const page = await fetch(req, { cache: 'no-cache' });
+        if (page.status < 500) return page;
+      } catch { /* coupure réseau */ }
     }
     const cache = await caches.open(VERSION);
     return await cache.match(u.href, {ignoreVary: true}) || fetch(req);

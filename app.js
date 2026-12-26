@@ -8,6 +8,7 @@
  *   5. Vue Fil (défilement vertical plein écran)
  *   6. Vue Bibliothèque
  *   7. Feuilles (thèmes, séances, œuvres, passages gardés, réglages)
+ *   7 bis. Méditer (programme, séance minutée, cloche)
  *   8. Actions (un seul écouteur de clic, aiguillé par data-a)
  *   9. Démarrage et mode hors ligne
  */
@@ -30,13 +31,21 @@
     p.seances.forEach(function (s) { s.p = p; s.n = SEANCES.length + 1; SEANCES.push(s); SEANCE[s.id] = s; });
   });
   var TOUTES = Object.keys(CARTES);
+  // Trois parties. Une période sans champ « partie » appartient à la philosophie.
+  var PARTIES = { philo: 'Philosophie', lettres: 'Lettres', culture: 'Culture' }, PER = {};
+  D.periodes.forEach(function (p) { PER[p.id] = p; });
+  function partieDe(o) { return PER[o.periode].partie || 'philo'; }
+  function oeuvresDe(partie) { return D.oeuvres.filter(function (o) { return partieDe(o) === partie; }); }
+  function cartesDe(partie) { return TOUTES.filter(function (id) { return partieDe(CARTES[id].o) === partie; }); }
+  function debutsDe(partie) { return partie === 'philo' ? D.debuts : D.debutsPar[partie]; }
+  function nomDe(c) { return c.n || D.auteurs[c.o.a].nom; }
   var IMGS = ['aube', 'orage', 'gloire', 'monts', 'nuit', 'crepuscule', 'temple', 'merpale', 'dunes', 'phare', 'champs', 'cime', 'portique', 'foret'];
 
   /* ------------------------------------------------------------ 2. état */
   var CLE = 'portique.v1';
   var E = neuf();
   function neuf() {
-    return { lu: {}, garde: [], faites: {}, serie: { n: 0, jour: '' }, pas: {}, taille: 0, accent: 'terre',
+    return { lu: {}, garde: [], faites: {}, serie: { n: 0, jour: '' }, pas: {}, taille: 0, accent: 'terre', partie: 'philo', med: { n: {}, cloche: true },
       fil: { mode: 'seance', id: '', idx: 0, repere: '', der: {} } };
   }
   // La version 1.0 mémorisait une position. Seules ces listes ont été
@@ -117,6 +126,10 @@
       .replace(/« /g, '«\u00a0')
       .replace(/ – /g, '\u00a0– ');
   }
+  function texte(c) {
+    return c.t.indexOf('\n') < 0 ? T(c.t) : c.t.split('\n').map(function (v) { return '<span class="v">' + T(v) + '</span>'; }).join('');
+  }
+  function enLigne(t) { return T(t.replace(/\n/g, ' / ')); }
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function T(s) { return esc(typo(s)); }
   function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' '); }
@@ -142,7 +155,9 @@
     }
     return a;
   }
-  var COURTES = melange(TOUTES.filter(function (id) { return !CARTES[id].k && CARTES[id].t.length <= 150; }).sort(), 1637);
+  var COURTES = melange(cartesDe('philo').filter(function (id) { return !CARTES[id].k && CARTES[id].t.length <= 150; }).sort(), 1637);
+  var LETTRES = melange(cartesDe('lettres').sort(), 1944), CULTURE = melange(cartesDe('culture').sort(), 1582);
+  function duJour(liste) { return CARTES[liste[numJour() % liste.length]]; }
   function penseeDuJour() { return CARTES[COURTES[numJour() % COURTES.length]]; }
   function seanceDuJour() {
     for (var i = 0; i < SEANCES.length; i++) if (!E.faites[SEANCES[i].id]) return SEANCES[i];
@@ -150,7 +165,7 @@
   }
   function auteursDe(ids) {
     var vus = [];
-    ids.forEach(function (id) { var n = D.auteurs[CARTES[id].o.a].nom; if (vus.indexOf(n) < 0) vus.push(n); });
+    ids.forEach(function (id) { var n = nomDe(CARTES[id]); if (vus.indexOf(n) < 0) vus.push(n); });
     return vus.length > 3 ? vus.slice(0, 3).join(', ') + '…' : vus.join(', ');
   }
   function minutes(ids) {
@@ -181,6 +196,7 @@
     reglages: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/>'),
     signet: svg('<path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4.2L6 21V4.5a1 1 0 0 1 1-1z"/>'),
     agrandir: svg('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'),
+    mediter: svg('<circle cx="12" cy="5.6" r="2.6"/><path d="M12 10.6c-2.7 0-4 1.7-4.4 6.2M12 10.6c2.7 0 4 1.7 4.4 6.2M4 19.6c3 .9 5.6-1.9 8-1.9s5 2.8 8 1.9"/>'),
     loupe: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
     droite: svg('<path d="m9 5 7 7-7 7"/>'),
     gauche: svg('<path d="m15 5-7 7 7 7"/>'),
@@ -226,7 +242,7 @@
       { fait: E.garde.length > 0 || !!E.pas.garde, t: 'Garde un passage', s: 'Tu le retrouveras dans la Bibliothèque.', a: 'data-a="onglet" data-v="fil"' }
     ];
     var tousFaits = pas.every(function (x) { return x.fait; });
-    var vie = D.themes.filter(function (t) { return t.g !== 'notions'; });
+    var vie = D.themes.filter(function (t) { return t.g !== 'notions' && t.g !== 'lettres'; });
     var notions = D.themes.filter(function (t) { return t.g === 'notions'; });
 
     $('#vue-auj').innerHTML =
@@ -236,7 +252,7 @@
       '<p class="date">' + esc(d.charAt(0).toUpperCase() + d.slice(1)) + '</p><h1>Aujourd’hui</h1>' +
 
       '<section class="pensee"><blockquote class="q">' + T(p.t) + '</blockquote><div class="ligne">' +
-        '<p class="ref">' + T(D.auteurs[p.o.a].nom + ' · ' + p.r) + '</p><div class="ronds">' +
+        '<p class="ref">' + T(nomDe(p) + ' · ' + p.r) + '</p><div class="ronds">' +
         '<button class="rond" data-a="oeuvre" data-id="' + p.o.id + '" data-c="' + p.id + '" aria-label="Ouvrir ce passage en grand">' + I.agrandir + '</button>' +
         btGarder(p.id, true) + '</div></div></section>' +
 
@@ -254,6 +270,13 @@
       '<section class="sec"><div class="sec-t"><h3>Pour ce que tu vis</h3><button class="lien" data-a="themes">Tout voir</button></div>' +
         '<div class="rail" tabindex="0">' + vie.map(vignTheme).join('') + '</div></section>' +
 
+      '<section class="sec"><div class="sec-t"><h3>Aussi aujourd’hui</h3></div><div class="liste">' +
+        [['Lettres', duJour(LETTRES)], ['Culture générale', duJour(CULTURE)]].map(function (x) {
+          var c = x[1];
+          return '<button class="trouve" data-a="oeuvre" data-id="' + c.o.id + '" data-c="' + c.id + '"><span class="etiq">' + x[0] + '</span><blockquote class="q">' +
+            enLigne(c.t.length > 210 ? c.t.slice(0, 206).replace(/\s+\S*$/, '') + '…' : c.t) + '</blockquote><p class="ref">' + T(nomDe(c) + ' · ' + c.r) + '</p></button>';
+        }).join('') + '</div></section>' +
+
       '<section class="sec"><div class="sec-t"><h3>Parcours</h3><button class="lien" data-a="seances">Tout voir</button></div><div class="rail" tabindex="0">' +
         D.parcours.map(function (pc) {
           var f = pc.seances.filter(function (x) { return E.faites[x.id]; }).length;
@@ -264,7 +287,7 @@
       '<section class="sec"><div class="sec-t"><h3>Notions</h3></div><div class="notions">' +
         notions.map(function (t) { return '<button data-a="theme" data-id="' + t.id + '">' + T(t.titre) + '</button>'; }).join('') + '</div></section>' +
 
-      '<p class="pied">Portique ' + D.version + ' · ' + TOUTES.length + ' passages, ' + D.oeuvres.length + ' œuvres</p>';
+      '<p class="pied">Portique ' + D.version + ' · ' + cartesDe('philo').length + ' passages de philosophie, ' + cartesDe('lettres').length + ' de lettres, ' + cartesDe('culture').length + ' repères</p>';
   }
 
   /* ------------------------------------------------------------ 5. Fil */
@@ -274,11 +297,11 @@
     var p;
     if (mode === 'oeuvre') {
       var o = OEUVRES[id] || OEUVRES[D.debuts[0]], a = D.auteurs[o.a];
-      var k = D.oeuvres.indexOf(o), sv = D.oeuvres[(k + 1) % D.oeuvres.length];
+      var fr = oeuvresDe(partieDe(o)), sv = fr[(fr.indexOf(o) + 1) % fr.length], cult = partieDe(o) === 'culture';
       p = { mode: mode, id: o.id, sur: a.nom + ' · ' + a.dates, titre: o.titre, sous: o.date + ' · ' + o.cartes.length + ' passages', img: o.img,
-        cartes: idsDe(o), repere: { idee: a.idee, signe: a.signe, note: o.note },
-        fin: { sur: 'Fin des passages', h: a.nom + ' en une phrase', retenir: a.idee, memo: 'Pour le reconnaître : ' + a.signe.charAt(0).toLowerCase() + a.signe.slice(1),
-          bts: [['oeuvre', sv.id, 'Œuvre suivante : ' + D.auteurs[sv.a].nom], ['onglet-bib', '', 'Bibliothèque']] } };
+        cartes: idsDe(o), repere: { idee: a.idee, signe: a.signe, note: o.note, t1: cult ? 'L\'essentiel' : 'Idée directrice', t2: cult ? 'Pour retenir' : 'Pour le reconnaître' },
+        fin: { sur: 'Fin des passages', h: a.nom + ' en une phrase', retenir: a.idee, memo: (cult ? 'Pour retenir : ' : 'Pour le reconnaître : ') + a.signe.charAt(0).toLowerCase() + a.signe.slice(1),
+          bts: [['oeuvre', sv.id, (cult ? 'Sujet suivant : ' : 'Œuvre suivante : ') + D.auteurs[sv.a].nom], ['onglet-bib', '', 'Bibliothèque']] } };
     } else if (mode === 'theme') {
       var t = THEMES[id] || D.themes[0];
       var g = D.groupes.filter(function (x) { return x.id === t.g; })[0];
@@ -309,12 +332,12 @@
   }
 
   function diaCarte(id, im) {
-    var c = CARTES[id], a = D.auteurs[c.o.a], idee = c.k === 'idee', n = c.t.length;
-    var cl = idee ? 'idee' : n <= 80 ? 'c' : n > 175 ? 'l' : '';
+    var c = CARTES[id], idee = c.k === 'idee', n = c.t.length;
+    var cl = c.t.indexOf('\n') >= 0 ? 'vers' : c.k ? 'idee' : n <= 80 ? 'c' : n > 175 ? 'l' : '';
     return '<section class="dia carte" data-id="' + id + '"><div class="fond" ' + bg(im) + '></div><div class="voile"></div><div class="dans">' +
       (idee ? '<span class="etiq">Idée résumée, sans citation</span>' : '') +
-      '<blockquote class="q ' + cl + '">' + T(c.t) + '</blockquote>' +
-      '<p class="ref">' + T(a.nom + ' · ' + c.r) + '</p>' +
+      '<blockquote class="q ' + cl + '">' + texte(c) + '</blockquote>' +
+      '<p class="ref">' + T(nomDe(c) + ' · ' + c.r) + '</p>' +
       '<div class="glose"><span>En clair</span><p>' + T(c.g) + '</p></div>' +
       '<div class="actes">' + btGarder(id) + '</div>' +
       '</div></section>';
@@ -325,7 +348,7 @@
     E.fil.mode = P.mode; E.fil.id = P.id; E.fil.der[P.mode] = P.id;
     var h = '<section class="dia couv"><div class="fond" ' + bg(P.img) + '></div><div class="voile"></div><div class="dans">' +
       '<p class="sur">' + T(P.sur) + '</p><h2>' + T(P.titre) + '</h2><p class="sous">' + T(P.sous) + '</p>' +
-      (P.repere ? '<div class="repere"><p><b>Idée directrice</b>' + T(P.repere.idee) + '</p><p><b>Pour le reconnaître</b>' + T(P.repere.signe) + '</p><p><i>' + T(P.repere.note) + '</i></p></div>' : '') +
+      (P.repere ? '<div class="repere"><p><b>' + T(P.repere.t1) + '</b>' + T(P.repere.idee) + '</p><p><b>' + T(P.repere.t2) + '</b>' + T(P.repere.signe) + '</p><p><i>' + T(P.repere.note) + '</i></p></div>' : '') +
       '</div><div class="glisse">' + I.haut + 'Glisse vers le haut</div></section>';
     var prec = P.img;
     P.cartes.forEach(function (id) { var im = imageDe(CARTES[id], prec); prec = im; h += diaCarte(id, im); });
@@ -339,7 +362,7 @@
     flux.innerHTML = h;
 
     $('#choix-titre').textContent = typo(P.titre);
-    Array.prototype.forEach.call(document.querySelectorAll('.segments button'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#vue-fil .segments button'), function (b) {
       var on = b.getAttribute('data-m') === P.mode;
       b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
     });
@@ -368,6 +391,7 @@
 
   function ouvrirFil(mode, id, carteId) {
     fermerFeuille();
+    if (mode === 'oeuvre' && OEUVRES[id]) E.partie = partieDe(OEUVRES[id]);
     E.fil.mode = mode; E.fil.id = id; E.fil.idx = 0;
     onglet('fil', true);
     if (carteId) {
@@ -401,12 +425,23 @@
   function chercher(q) {
     if (!INDEX) INDEX = TOUTES.map(function (id) {
       var c = CARTES[id];
-      return [id, norm(c.t + ' ' + c.r + ' ' + D.auteurs[c.o.a].nom + ' ' + c.o.titre)];
+      return [id, norm(c.t + ' ' + c.r + ' ' + nomDe(c) + ' ' + c.o.titre)];
     });
     var mots = norm(q).split(/\s+/).filter(Boolean);
     return INDEX.filter(function (x) { return mots.every(function (m) { return x[1].indexOf(m) >= 0; }); }).map(function (x) { return x[0]; });
   }
 
+  function choixPartie() {
+    return '<div class="segments large" role="tablist" aria-label="Partie">' + Object.keys(PARTIES).map(function (k) {
+      return '<button role="tab" data-a="partie" data-id="' + k + '" class="' + (k === E.partie ? 'on' : '') + '" aria-selected="' + (k === E.partie) + '">' + PARTIES[k] + '</button>';
+    }).join('') + '</div>';
+  }
+  function periodesDe(partie, avecQuestion) {
+    return D.periodes.filter(function (pe) { return (pe.partie || 'philo') === partie; }).map(function (pe) {
+      return (avecQuestion ? '<section class="periode"><h3>' + T(pe.titre) + '</h3><p class="question">' + T(pe.question) + '</p>' : '<section><h3>' + T(pe.titre) + '</h3>') +
+        '<div class="liste">' + D.oeuvres.filter(function (o) { return o.periode === pe.id; }).map(rangOeuvre).join('') + '</div></section>';
+    }).join('');
+  }
   function rangOeuvre(o) {
     var ids = idsDe(o), lu = luDans(ids), tout = lu === ids.length;
     return '<button class="rang" data-a="oeuvre" data-id="' + o.id + '"><span class="l"><b>' + T(D.auteurs[o.a].nom) + '</b><span>' + T(o.titre) + '</span></span>' +
@@ -432,27 +467,28 @@
       corps.innerHTML = r.length ? '<p class="vide" style="margin-bottom:12px">' + r.length + (r.length > 1 ? ' passages' : ' passage') + '</p><div class="liste">' +
         r.slice(0, 40).map(function (id) {
           var c = CARTES[id];
-          return '<button class="trouve" data-a="oeuvre" data-id="' + c.o.id + '" data-c="' + id + '"><blockquote class="q">' + T(c.t.length > 150 ? c.t.slice(0, 148) + '…' : c.t) + '</blockquote>' +
-            '<p class="ref">' + T(D.auteurs[c.o.a].nom + ' · ' + c.r) + '</p></button>';
+          return '<button class="trouve" data-a="oeuvre" data-id="' + c.o.id + '" data-c="' + id + '"><blockquote class="q">' + enLigne(c.t.length > 150 ? c.t.slice(0, 148) + '…' : c.t) + '</blockquote>' +
+            '<p class="ref">' + T(nomDe(c) + ' · ' + c.r) + '</p></button>';
         }).join('') + '</div>' : '<p class="vide">Aucun passage ne contient « ' + esc(q) + ' ». Essaie un nom d’auteur ou un mot plus court.</p>';
       return;
     }
-    var lus = luDans(TOUTES), pct = lus ? Math.max(1, Math.round(100 * lus / TOUTES.length)) : 0;
+    var toutes = cartesDe(E.partie), lus = luDans(toutes), pct = lus ? Math.max(1, Math.round(100 * lus / toutes.length)) : 0;
     var nF = Object.keys(E.faites).length;
-    var rep = OEUVRES[E.fil.der.oeuvre] || OEUVRES[D.debuts[0]], repIds = idsDe(rep), repLu = luDans(repIds);
+    var rep = OEUVRES[E.fil.der.oeuvre];
+    if (!rep || partieDe(rep) !== E.partie) rep = OEUVRES[debutsDe(E.partie)[0]];
+    var repIds = idsDe(rep), repLu = luDans(repIds);
     var suite = repIds.filter(function (id) { return !E.lu[id]; })[0] || '';
-    corps.innerHTML =
-      '<section class="avance"><p><span class="gros">' + pct + ' %</span><span class="mots">du corpus lu</span></p><div class="jauge"><i style="width:' + pct + '%"></i></div>' +
-        '<small>' + pl(lus, 'passage', 'passages') + ' sur ' + TOUTES.length + ' · ' + pl(nF, 'séance', 'séances') + ' sur ' + SEANCES.length + '</small></section>' +
+    corps.innerHTML = choixPartie() +
+      '<section class="avance"><p><span class="gros">' + pct + ' %</span><span class="mots">' + { philo: 'du corpus lu', lettres: 'des pages lues', culture: 'des repères lus' }[E.partie] + '</span></p><div class="jauge"><i style="width:' + pct + '%"></i></div>' +
+        '<small>' + pl(lus, 'passage', 'passages') + ' sur ' + toutes.length + (E.partie === 'philo' ? ' · ' + pl(nF, 'séance', 'séances') + ' sur ' + SEANCES.length : '') + '</small></section>' +
       '<section class="img grande" style="min-height:300px;background-image:url(img/' + rep.img + '.webp)"><p class="sur">' + (repLu ? 'Reprendre' : 'Pour commencer') + ' · ' + T(D.auteurs[rep.a].nom) + '</p>' +
         '<h2>' + T(rep.titre) + '</h2><p class="sous">' + repLu + ' / ' + pl(repIds.length, 'passage lu', 'passages lus') + '</p>' +
         '<button class="plein" data-a="oeuvre" data-id="' + rep.id + '" data-c="' + suite + '">' + I.lire + (repLu && suite ? 'Continuer' : 'Ouvrir') + '</button></section>' +
       '<section class="sec"><div class="sec-t"><h3>Par où commencer</h3>' + fleches() + '</div><div class="rail" tabindex="0">' +
-        D.debuts.map(function (id) { return vignOeuvre(OEUVRES[id]); }).join('') + '</div></section>' +
-      D.periodes.map(function (pe) {
-        return '<section class="periode"><h3>' + T(pe.titre) + '</h3><p class="question">' + T(pe.question) + '</p><div class="liste">' +
-          D.oeuvres.filter(function (o) { return o.periode === pe.id; }).map(rangOeuvre).join('') + '</div></section>';
-      }).join('') +
+        debutsDe(E.partie).map(function (id) { return vignOeuvre(OEUVRES[id]); }).join('') + '</div></section>' +
+      (E.partie === 'lettres' ? '<section class="sec"><div class="sec-t"><h3>Grandes pensées</h3>' + fleches() + '</div><div class="rail" tabindex="0">' +
+        D.themes.filter(function (t) { return t.g === 'lettres'; }).map(vignTheme).join('') + '</div></section>' : '') +
+      periodesDe(E.partie, true) +
       '<div class="grecque" style="margin-top:36px"></div>';
   }
 
@@ -506,15 +542,15 @@
   }
 
   function feuilleOeuvres() {
-    ouvrirFeuille('Œuvres', D.periodes.map(function (pe) {
-      return '<h3>' + T(pe.titre) + '</h3><div class="liste">' + D.oeuvres.filter(function (o) { return o.periode === pe.id; }).map(rangOeuvre).join('') + '</div>';
-    }).join(''));
+    if (P && P.mode === 'oeuvre') E.partie = partieDe(OEUVRES[P.id]);
+    ouvrirFeuille('Œuvres', choixPartie() + periodesDe(E.partie));
   }
 
   function texteDe(id) {
-    var c = CARTES[id], a = D.auteurs[c.o.a];
-    return c.k === 'idee' ? typo(c.t) + '\n— ' + typo(a.nom + ', ' + c.r.charAt(0).toLowerCase() + c.r.slice(1)) + ' (résumé)'
-      : '«\u00a0' + typo(c.t) + '\u00a0»\n— ' + typo(a.nom + ', ' + c.r);
+    var c = CARTES[id];
+    if (c.k === 'fait') return typo(c.t) + '\n— ' + typo(c.r);
+    return c.k === 'idee' ? typo(c.t) + '\n— ' + typo(nomDe(c) + ', ' + c.r.charAt(0).toLowerCase() + c.r.slice(1)) + ' (résumé)'
+      : '«\u00a0' + typo(c.t) + '\u00a0»\n— ' + typo(nomDe(c) + ', ' + c.r);
   }
 
   function feuilleMes() {
@@ -525,7 +561,7 @@
       h = '<div class="paire" style="margin:4px 0 14px"><button class="petit" data-a="copier-tout">Tout copier</button></div>' +
         E.garde.slice().reverse().map(function (id) {
           var c = CARTES[id];
-          return '<div class="bloc"><blockquote class="q">' + T(c.t) + '</blockquote><p class="ref">' + T(D.auteurs[c.o.a].nom + ' · ' + c.r) + '</p>' +
+          return '<div class="bloc"><blockquote class="q">' + texte(c) + '</blockquote><p class="ref">' + T(nomDe(c) + ' · ' + c.r) + '</p>' +
             '<div class="paire"><button class="petit" data-a="oeuvre" data-id="' + c.o.id + '" data-c="' + id + '">Ouvrir</button>' +
             '<button class="petit danger" data-a="retirer" data-id="' + id + '">Retirer</button></div></div>';
         }).join('');
@@ -565,27 +601,208 @@
         }).join('') + '</div></div>' +
 
       '<h3>Portique ' + D.version + ' · Hors ligne</h3><div class="bloc"><div id="etat-local">' + etatHorsLigne() + '</div>' +
-        (installee ? '' : '<div class="paire"><button class="petit" data-a="installer">Installer sur l’iPhone</button></div>') + '</div>' +
+        '<div class="paire"><button class="petit" data-a="actualiser">Vérifier la mise à jour</button>' +
+        (installee ? '' : '<button class="petit" data-a="installer">Installer sur l’iPhone</button>') + '</div></div>' +
 
       '<h3>Progression</h3><div class="bloc"><p>' + pl(luDans(TOUTES), 'passage lu', 'passages lus') + ', ' + pl(Object.keys(E.faites).length, 'séance faite', 'séances faites') + ', ' + pl(E.garde.length, 'passage gardé', 'passages gardés') + '.</p>' +
         '<p class="gris">Ces données restent sur cet appareil.</p><div class="paire" id="zone-raz"><button class="petit danger" data-a="raz">Tout remettre à zéro</button></div></div>' +
 
-      '<h3>Sources</h3><div class="bloc"><p><b>Textes étrangers.</b> Traduits pour cette appli du grec, du latin, du chinois, du pali, du sanskrit, de l’italien, de l’anglais, de l’allemand et du danois ; les références suivent les numérotations savantes.</p>' +
+      '<h3>Sources</h3><div class="bloc"><p><b>Textes étrangers.</b> Traduits pour cette appli du grec, du latin, du chinois, du pali, du sanskrit, de l’italien, de l’espagnol, de l’anglais, de l’allemand, du russe et du danois ; les références suivent les numérotations savantes.</p>' +
         '<p><b>Textes français.</b> L’orthographe est modernisée. Certaines citations et traductions sont adaptées. Avant de citer un passage, vérifie le texte dans l’édition de référence.</p>' +
-        '<p><b>Auteurs du XXe siècle.</b> Camus, Saint-Exupéry, de Gaulle, Simone Weil, Sartre et Arendt sont présentés par des résumés d’idées, signalés comme tels, sans citation.</p>' +
+        '<p><b>Auteurs du XXe siècle.</b> Camus, Saint-Exupéry, de Gaulle, Malraux, Gary, Bloch, Orwell et les autres auteurs récents sont présentés par des résumés d’idées, signalés comme tels, sans citation.</p>' +
+        '<p><b>Culture générale.</b> Des repères résumés pour l’appli. Les dates et les ordres de grandeur sont à vérifier avant de les citer.</p>' +
         '<p><b>Les « En clair ».</b> Ce sont des explications, non des paroles d’auteur : elles aident à entrer dans le texte et ne le remplacent pas.</p>' +
         '<p><b>Images.</b> Fonds peints originaux, créés pour l’appli. Police EB Garamond, licence SIL Open Font.</p></div>' +
       '<div class="grecque" style="margin-top:26px"></div>');
   }
 
+  /* ------------------------------------------------------------ 7 bis. Méditer
+   * Vue : la prochaine séance, puis les quatre paliers. Séance en cours : M.
+   * Le temps est mesuré avec performance.now() et non en comptant les rafraîchissements,
+   * donc il reste juste même si l'affichage saute des images.
+   */
+  var MED = D.meditation, SEM = {};
+  MED.seances.forEach(function (s) { SEM[s.id] = s; });
+  var medTheme = '';     // filtre affiché, vide = tout
+  var M = null;          // séance en cours : { s, t (ms écoulées), avant, pause, i, veille }
+
+  function faitesMed(s) { return E.med.n[s.id] || 0; }
+  function du(p) { return MED.seances.filter(function (s) { return s.p === p; }); }
+  function palierFini(p) { return du(p).every(function (s) { return faitesMed(s) >= MED.tours; }); }
+  // Premier palier inachevé, puis, dans ce palier, la séance la moins pratiquée : les thèmes alternent.
+  function prochaineMed() {
+    var p = 0;
+    while (p < MED.paliers.length && palierFini(p)) p++;
+    var liste = p < MED.paliers.length ? du(p) : MED.seances;
+    return liste.reduce(function (a, s) { return faitesMed(s) < faitesMed(a) ? s : a; });
+  }
+  function points(s) {
+    var h = '', n = Math.min(MED.tours, faitesMed(s));
+    for (var k = 0; k < MED.tours; k++) h += '<i' + (k < n ? ' class="on"' : '') + '></i>';
+    return '<span class="points" role="img" aria-label="' + pl(faitesMed(s), 'fois faite', 'fois faites') + '">' + h + '</span>';
+  }
+  function rangMed(s) {
+    return '<button class="rang" data-a="med-detail" data-id="' + s.id + '"><span class="l"><b>' + T(s.titre) + '</b><span>' + T(MED.themes[s.th]) + ' · ' + s.min + ' min</span></span>' +
+      points(s) + I.droite + '</button>';
+  }
+
+  function rendreMed() {
+    var s = prochaineMed(), pal = MED.paliers[s.p];
+    $('#vue-med').innerHTML =
+      '<header class="tete"><h1 style="margin:0">Méditer</h1><button class="rond" data-a="med-aide" aria-label="Comment pratiquer">?</button></header>' +
+      '<section class="img grande" ' + bg(s.img) + '><p class="sur">Prochaine séance · ' + T(MED.themes[s.th]) + '</p><h2>' + T(s.titre) + '</h2>' +
+        '<p class="sous">' + s.min + ' min · ' + T(pal.titre) + ', ' + T(pal.quand.toLowerCase()) + '</p>' +
+        '<button class="plein" data-a="med-detail" data-id="' + s.id + '">' + I.lire + 'Ouvrir la séance</button></section>' +
+      '<div class="notions filtres" style="margin-top:24px" role="group" aria-label="Filtrer par thème">' +
+        [['', 'Tout']].concat(Object.keys(MED.themes).map(function (k) { return [k, MED.themes[k]]; })).map(function (x) {
+          return '<button data-a="med-theme" data-id="' + x[0] + '" aria-pressed="' + (medTheme === x[0]) + '">' + T(x[1]) + '</button>';
+        }).join('') + '</div>' +
+      MED.paliers.map(function (p, k) {
+        var liste = du(k).filter(function (x) { return !medTheme || x.th === medTheme; });
+        return '<section class="periode"><h3>' + (k + 1) + '. ' + T(p.titre) + '</h3><p class="question">' + T(p.quand) + '</p>' +
+          (medTheme ? '' : '<p class="gris" style="margin-top:4px">' + T(p.but) + '</p>') +
+          '<div class="liste">' + liste.map(rangMed).join('') + '</div></section>';
+      }).join('') +
+      '<div class="grecque" style="margin-top:36px"></div>';
+  }
+
+  function mmss(sec) { return Math.floor(sec / 60) + ':' + pad(Math.floor(sec % 60)); }
+  function boutonCloche() {
+    return '<button class="petit" data-a="med-cloche" aria-pressed="' + E.med.cloche + '">Cloche : ' + (E.med.cloche ? 'oui' : 'non') + '</button>';
+  }
+  function feuilleMed(id) {
+    var s = SEM[id];
+    ouvrirFeuille(typo(s.titre),
+      '<p class="gris" style="margin-top:4px">' + T(MED.themes[s.th]) + ' · ' + s.min + ' min · ' + T(MED.paliers[s.p].titre) + '</p>' +
+      '<p style="margin:10px 0 16px">' + T(s.but) + '</p>' +
+      '<div class="bloc"><ol class="deroule" style="padding:0;margin:0">' + s.etapes.map(function (e) {
+        return '<li style="margin:0"><b>' + T(e[1]) + '</b><span>' + mmss(e[0]) + '</span></li>';
+      }).join('') + '</ol></div>' +
+      '<button class="plein" data-a="med-lancer" data-id="' + s.id + '">' + I.lire + 'Commencer</button>' +
+      '<div class="paire" style="justify-content:center">' + boutonCloche() + '</div>');
+  }
+  function feuilleAideMed() {
+    ouvrirFeuille('Comment pratiquer',
+      '<h3>Le programme</h3><div class="bloc"><p>Huit semaines, six séances par semaine, de 3 à 15 minutes. Chaque palier compte quatre séances, à faire trois fois chacune : ce sont les trois points.</p>' +
+        '<p>« Prochaine séance » alterne les thèmes et passe seule au palier suivant. Rien n’est verrouillé : tu peux ouvrir n’importe quelle séance.</p></div>' +
+      '<h3>Pendant la séance</h3><div class="bloc"><p>Assis, le dos droit, le téléphone posé devant toi. À chaque cloche, ouvre les yeux, lis la consigne, puis referme-les.</p>' +
+        '<p>Tu seras distrait. S’en apercevoir et revenir, c’est l’exercice.</p></div>' +
+      '<h3>S’arrêter</h3><div class="bloc"><p>Si un exercice te met mal à l’aise, ouvre les yeux et arrête : ce n’est pas un échec. Jamais au volant ni dans l’eau.</p></div>');
+  }
+
+  // Cloche synthétisée : quelques partiels de bol, qui s'éteignent chacun à leur vitesse.
+  var son = null;
+  function preparerSon() {
+    if (!E.med.cloche) return;
+    try {
+      // Sur iPhone, « playback » demande un son audible même si le téléphone est en mode silencieux.
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      if (!son) son = new (window.AudioContext || window.webkitAudioContext)();
+      if (son.state !== 'running') son.resume();
+    } catch (e) { son = null; }
+  }
+  function cloche(retard) {
+    if (!E.med.cloche || !son) return;
+    var t = son.currentTime + (retard || 0) + 0.02;
+    [[220, 0.20, 5.5], [596, 0.09, 3.6], [1143, 0.035, 2]].forEach(function (x) {
+      var o = son.createOscillator(), g = son.createGain();
+      o.frequency.value = x[0];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(x[1], t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + x[2]);
+      o.connect(g); g.connect(son.destination);
+      o.start(t); o.stop(t + x[2] + 0.1);
+    });
+  }
+  // Garde l'écran allumé pendant la séance (iOS 18.4 ou plus récent pour une appli d'écran d'accueil).
+  function veiller() {
+    if (!navigator.wakeLock) return;
+    navigator.wakeLock.request('screen').then(function (v) {
+      if (M && !M.pause) M.veille = v; else v.release();
+    }).catch(function () { /* l'écran s'éteindra comme d'habitude */ });
+  }
+  function dormir() { if (M && M.veille) { M.veille.release().catch(function () {}); M.veille = null; } }
+
+  function lancerMed(id) {
+    var s = SEM[id];
+    fermerFeuille();
+    preparerSon();
+    M = { s: s, t: 0, avant: performance.now(), pause: false, i: -1, veille: null,
+      total: s.etapes.reduce(function (n, e) { return n + e[0]; }, 0) * 1000 };
+    var p = $('#pratique');
+    p.innerHTML = '<div class="fond" ' + bg(s.img) + '></div><div class="voile"></div><p class="p-haut">' + T(s.titre) + '</p>' +
+      '<div class="cercle"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="piste" cx="50" cy="50" r="49"/>' +
+        '<circle class="avance-c" cx="50" cy="50" r="49" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>' +
+        '<div class="disque"></div><span aria-hidden="true"></span></div>' +
+      '<div class="p-texte" aria-live="polite"><h2></h2><p></p></div><p class="p-temps"></p>' +
+      '<div class="p-bas"><button class="bt" data-a="med-pause">Pause</button><button class="bt" data-a="med-quitter">Arrêter</button></div>';
+    p.hidden = false; p.scrollTop = 0;
+    p.querySelector('[data-a="med-pause"]').focus({ preventScroll: true });
+    veiller();
+    requestAnimationFrame(battre);
+  }
+
+  var calme = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function battre(maintenant) {
+    if (!M || M.pause) return;
+    M.t += Math.max(0, maintenant - M.avant); M.avant = maintenant;
+    if (M.t >= M.total) { finirMed(); return; }
+    var reste = M.t / 1000, i = 0, et = M.s.etapes;
+    while (reste >= et[i][0]) { reste -= et[i][0]; i++; }
+    var p = $('#pratique'), e = et[i];
+    if (i !== M.i) {
+      M.i = i;
+      p.querySelector('.p-texte h2').textContent = typo(e[1]);
+      p.querySelector('.p-texte p').textContent = typo(e[2]);
+      cloche();
+    }
+    var taille = 0.72, mot = '';
+    if (e[3]) {   // souffle guidé : le disque grandit à l'inspiration, décroît à l'expiration
+      var a = e[3][0], b = e[3][1], x = reste % (a + b), haut = x < a;
+      var q = haut ? x / a : 1 - (x - a) / b;
+      mot = haut ? 'Inspire' : 'Expire';
+      taille = 0.55 + 0.45 * (0.5 - 0.5 * Math.cos(Math.PI * q));
+    }
+    p.querySelector('.disque').style.transform = 'scale(' + (calme.matches ? 0.8 : taille).toFixed(3) + ')';
+    var m = p.querySelector('.cercle span'); if (m.textContent !== mot) m.textContent = mot;
+    p.querySelector('.avance-c').style.strokeDashoffset = (1 - M.t / M.total).toFixed(4);
+    var r = mmss(Math.ceil((M.total - M.t) / 1000)), c = p.querySelector('.p-temps'); if (c.textContent !== r) c.textContent = r;
+    requestAnimationFrame(battre);
+  }
+  function pauseMed(oui) {
+    if (!M || M.pause === oui) return;
+    M.pause = oui;
+    var b = $('#pratique [data-a="med-pause"]'); if (b) b.textContent = oui ? 'Reprendre' : 'Pause';
+    if (oui) dormir();
+    else { preparerSon(); veiller(); M.avant = performance.now(); requestAnimationFrame(battre); }
+  }
+  function finirMed() {
+    var s = M.s, c = CARTES[s.c];
+    cloche(); cloche(1.6); cloche(3.2);
+    dormir(); M = null;
+    E.med.n[s.id] = faitesMed(s) + 1;
+    E.lu[c.id] = 1;
+    compterSerie(); sauver();
+    $('#pratique').innerHTML = '<div class="fond" ' + bg(s.img) + '></div><div class="voile"></div><div class="p-fin"><p class="sur">Séance terminée · ' + s.min + ' min</p><h2>' + T(s.titre) + '</h2>' +
+      '<blockquote class="q">' + T(c.t) + '</blockquote><p class="ref">' + T(nomDe(c) + ' · ' + c.r) + '</p>' +
+      '<div class="actes">' + btGarder(c.id) + '</div><button class="plein" data-a="med-quitter">Terminer</button></div>';
+    $('#pratique .plein').focus({ preventScroll: true });
+  }
+  function quitterMed() {
+    dormir(); M = null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { /* facultatif */ }
+    var p = $('#pratique'); p.hidden = true; p.innerHTML = '';
+    onglet('med');
+  }
+
   /* ------------------------------------------------------------ 8. actions */
   var onglets = { courant: '' };
-  var NOMS = { auj: 'aujourdhui', fil: 'fil', bib: 'bibliotheque' };
+  var NOMS = { auj: 'aujourdhui', fil: 'fil', med: 'mediter', bib: 'bibliotheque' };
 
   function onglet(v, sansRendu) {
     if (!NOMS[v]) v = 'auj';
     onglets.courant = v;
-    ['auj', 'fil', 'bib'].forEach(function (k) { $('#vue-' + k).classList.toggle('on', k === v); });
+    Object.keys(NOMS).forEach(function (k) { $('#vue-' + k).classList.toggle('on', k === v); });
     Array.prototype.forEach.call(document.querySelectorAll('#onglets button'), function (b) {
       var on = b.getAttribute('data-v') === v;
       b.classList.toggle('on', on);
@@ -593,6 +810,7 @@
     });
     if (v === 'auj') rendreAuj();
     else if (v === 'bib') rendreBib();
+    else if (v === 'med') rendreMed();
     else if (!sansRendu) {
       if (!P) rendreFil(); else flux.scrollTop = P.i * flux.clientHeight;
     }
@@ -660,6 +878,7 @@
       case 'seances': feuilleSeances(); break;
       case 'mes': feuilleMes(); break;
       case 'reglages': feuilleReglages(); break;
+      case 'actualiser': actualiser(b); break;
       case 'fermer': fermerFeuille(); break;
       case 'garder': basculerGarde(id); break;
       case 'retirer': basculerGarde(id); feuilleMes(); majBib(); break;
@@ -676,6 +895,17 @@
           var on = x.getAttribute('data-id') === id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on);
         });
         break;
+      case 'partie':
+        E.partie = id; sauver();
+        if (app.classList.contains('feuille')) { $('#f-corps').innerHTML = choixPartie() + periodesDe(id); $('#f-corps').scrollTop = 0; } else majBib();
+        break;
+      case 'med-detail': feuilleMed(id); break;
+      case 'med-theme': medTheme = id; var hautMed = $('#vue-med').scrollTop; rendreMed(); $('#vue-med').scrollTop = hautMed; break;
+      case 'med-aide': feuilleAideMed(); break;
+      case 'med-cloche': E.med.cloche = !E.med.cloche; sauver(); b.outerHTML = boutonCloche(); break;
+      case 'med-lancer': lancerMed(id); break;
+      case 'med-pause': if (M) pauseMed(!M.pause); break;
+      case 'med-quitter': quitterMed(); break;
       case 'raz':
         $('#zone-raz').innerHTML = '<button class="petit danger" data-a="raz-ok">Confirmer : tout effacer</button><button class="petit" data-a="reglages">Annuler</button>';
         break;
@@ -692,7 +922,7 @@
   function choisir(m) { if (m === 'oeuvre') feuilleOeuvres(); else if (m === 'theme') feuilleThemes(); else feuilleSeances(); }
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') fermerFeuille();
+    if (e.key === 'Escape') { if (!$('#pratique').hidden) quitterMed(); else fermerFeuille(); }
     var r = e.target.classList && e.target.classList.contains('rail') ? e.target : null;
     if (r && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
@@ -704,11 +934,35 @@
     if (v && v !== onglets.courant) onglet(v);
   });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) sauver();
+    if (document.hidden) { pauseMed(true); sauver(); }   // écran éteint ou autre appli : la séance attend
     else if (onglets.courant === 'auj') rendreAuj();   // au retour, la date a pu changer
   });
 
   /* ------------------------------------------------------------ 9. démarrage */
+  // L'accueil contient les empreintes des scripts. Une vérification manuelle
+  // interroge le serveur sans supprimer les données ni vider le cache local.
+  async function actualiser(b) {
+    b.disabled = true;
+    b.textContent = 'Vérification…';
+    try {
+      var r = await fetch('./', { cache: 'no-store', redirect: 'error' });
+      if (!r.ok) throw new Error();
+      var html = await r.text();
+      if (!html.includes('id="vue-auj"') || !html.includes('src="app.js?v=') || !html.includes('src="data.js?v=')) throw new Error();
+      if (!b.isConnected || !app.classList.contains('feuille')) return;
+      var memesScripts = Array.from(document.querySelectorAll('script[src^="app.js?"],script[src^="data.js?"]'))
+        .every(function (s) { return html.includes('src="' + s.getAttribute('src') + '"'); });
+      if (!memesScripts) { sauver(); location.reload(); return; }
+      if ('serviceWorker' in navigator) {
+        var reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await reg.update();
+      }
+      b.textContent = 'Portique ' + D.version + ' est à jour';
+    } catch (e) {
+      b.textContent = 'Vérification impossible · Réessayer';
+    } finally { b.disabled = false; }
+  }
+
   function installerHorsLigne() {
     // Le service worker (sw.js) met toute l'appli en cache ; il n'existe que sur une adresse https ou localhost.
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
@@ -745,7 +999,8 @@
     var bs = document.querySelectorAll('#onglets button');
     bs[0].innerHTML = I.soleil + 'Aujourd’hui';
     bs[1].innerHTML = I.fil + 'Fil';
-    bs[2].innerHTML = I.portique + 'Bibliothèque';
+    bs[2].innerHTML = I.mediter + 'Méditer';
+    bs[3].innerHTML = I.portique + 'Bibliothèque';
     $('.choix').insertAdjacentHTML('beforeend', I.bas);
     var url = new URL(location.href);
     var guide = url.searchParams.get('installer') === '1';

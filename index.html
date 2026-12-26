@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Portique</title>
-<meta name="description" content="Portique est une application de philosophie à lire chaque jour, en français. On y fait défiler en plein écran de courts passages d'Épictète, Platon, Pascal, Kant ou Nietzsche, chacun suivi d'une explication en clair, par séance, par œuvre ou par thème de vie. L'interface est sombre, sur des fonds peints de ciels, de mers et de colonnes, avec une barre d'onglets Aujourd'hui, Fil et Bibliothèque. Lecture quotidienne, citations philosophiques, stoïcisme, notions du programme.">
+<meta name="description" content="Chaque jour, découvre un passage de philosophie, une page de littérature et un repère de culture générale. Médite à ton rythme avec seize séances guidées, même sans réseau.">
 <meta name="theme-color" content="#0b0a09">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
 :root{
   /* Portique. Palette de la céramique à figures rouges : vernis noir, engobe ivoire, et une couleur d'accent
      (terre cuite par défaut) que l'on change dans Réglages : app.js réécrit alors les variables --accent*.
-     Mise en page : trois vues plein écran, une barre flottante, des feuilles qui montent du bas. */
+     Mise en page : quatre vues plein écran, une barre flottante, des feuilles qui montent du bas. */
   --vernis:#0b0a09; --suie:#171512; --suie-2:#221f1b;
   --ivoire:#f2ebdd; --cendre:#aaa294;
   --accent:#d0703f; --accent-clair:#eaa274; --accent-haut:#e0824e; --accent-bas:#bd5d2e; --sur-accent:#1a0e07;
@@ -47,7 +47,9 @@ h1,h2,h3{text-wrap:balance}
 svg{display:block}
 [hidden]{display:none!important}
 
-#app{position:fixed;inset:0;max-width:520px;margin:0 auto;overflow:hidden;background:var(--vernis)}
+/* Seules les vues défilent. Une feuille masquée sous l'écran ne doit pas
+   entraîner la barre de navigation quand le navigateur recentre un bouton. */
+#app{position:fixed;inset:0;max-width:520px;margin:0 auto;overflow:hidden;overflow:clip;background:var(--vernis)}
 
 /* ---------- vues */
 .vue{position:absolute;inset:0;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
@@ -218,11 +220,28 @@ h3{font-size:20px;font-weight:650;letter-spacing:-.01em}
 .trouve .ref{margin-top:5px;font-size:13px}
 .vide{margin-top:26px;color:var(--cendre);font-size:15px}
 
+/* ---------- vers et parties */
+.q .v{display:block;padding-left:1.1em;text-indent:-1.1em}
+.carte .q.vers{font-size:calc(19px * var(--echelle));line-height:1.36}
+.pensee .q .v{font-size:.8em}
+.segments.large{max-width:none;margin-top:14px;background:var(--suie)}
+#vue-bib .tete{flex-wrap:wrap;row-gap:8px}
+#vue-bib h1{font-size:clamp(24px,7vw,32px)}
+#vue-bib .puce{padding:0 9px}
+.trouve .etiq{margin-bottom:5px}
+.filtres{gap:6px;flex-wrap:wrap}
+.filtres button{flex:1 1 auto;padding:0 6px;text-align:center}
+@media (max-width:370px){
+  #vue-bib .puce{font-size:13px}
+  .filtres{gap:4px}
+  .filtres button{font-size:13px;padding:0 4px}
+}
+
 /* ---------- barre d'onglets */
 #onglets{position:absolute;left:50%;bottom:var(--barre);transform:translateX(-50%);z-index:20;display:flex;gap:2px;padding:4px;border-radius:999px;
   background:rgba(23,21,18,.74);border:1px solid var(--filet);box-shadow:0 10px 30px rgba(0,0,0,.5);
   -webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4)}
-#onglets button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:88px;height:46px;border-radius:999px;font-size:10.5px;font-weight:600;color:rgba(242,235,221,.82)}
+#onglets button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:min(80px,calc((100vw - 34px) / 4));height:46px;border-radius:999px;font-size:10.5px;font-weight:600;color:rgba(242,235,221,.82)}
 #onglets svg{width:21px;height:21px}
 #onglets button.on{background:rgba(242,235,221,.09);color:var(--accent-clair)}
 
@@ -251,6 +270,7 @@ h3{font-size:20px;font-weight:650;letter-spacing:-.01em}
 .etat.ok::before{background:#8fbf7a}
 .paire{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .petit{height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--filet);background:var(--suie-2);font-size:14px;font-weight:600;color:var(--accent-clair)}
+.petit[data-a="actualiser"]{height:auto;min-height:36px;padding:6px 12px}
 .petit.danger{color:#f0a08c;border-color:rgba(240,160,140,.4)}
 .gris{color:var(--cendre);font-size:14px}
 .pastilles{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
@@ -260,6 +280,42 @@ h3{font-size:20px;font-weight:650;letter-spacing:-.01em}
 #toast{position:absolute;left:50%;bottom:calc(var(--barre) + 66px);z-index:40;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.25s;
   padding:10px 16px;border-radius:999px;background:var(--ivoire);color:#15130f;font-size:14px;font-weight:600;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+/* ---------- méditer */
+.points{display:inline-flex;gap:4px;margin-left:2px}
+.points i{width:6px;height:6px;border-radius:50%;border:1px solid var(--accent-clair)}
+.points i.on{background:var(--accent-clair)}
+#vue-med .grande{min-height:330px}
+.deroule{list-style:none;margin:0;padding:0}
+.deroule li{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--filet)}
+.deroule li:first-child{border-top:0}
+.deroule b{flex:1;font-weight:600}
+.deroule span{color:var(--cendre);font-variant-numeric:tabular-nums}
+.notions button[aria-pressed=true]{background:var(--accent);color:var(--sur-accent);border-color:transparent;font-weight:600}
+#pratique{position:absolute;inset:0;z-index:35;display:flex;flex-direction:column;align-items:center;text-align:center;isolation:isolate;
+  padding:calc(var(--haut) + 14px) 28px calc(var(--bas) + 18px);background:var(--vernis);overflow-y:auto}
+#pratique .fond{opacity:.55}
+#pratique .voile{background:linear-gradient(180deg,rgba(11,10,9,.6),rgba(11,10,9,.5) 40%,rgba(11,10,9,.88))}
+.p-haut{font-size:14px;color:var(--cendre);min-height:34px;display:flex;align-items:center}
+.cercle{position:relative;width:min(236px,60vw,34vh);aspect-ratio:1;margin:auto 0 0;flex:none;display:grid;place-items:center}
+.cercle svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.cercle circle{fill:none;stroke-width:1.6}
+.cercle .piste{stroke:var(--filet)}
+.cercle .avance-c{stroke:var(--accent-clair);stroke-linecap:round}
+.cercle .disque{position:absolute;inset:11%;border-radius:50%;background:radial-gradient(circle at 50% 38%,var(--accent-haut),var(--accent-bas));opacity:.34;transform:scale(.7)}
+.cercle span{position:relative;font-family:var(--serif);font-size:25px}
+.p-texte{min-height:188px;margin:30px 0 auto;max-width:360px}
+.p-texte h2{font-family:var(--serif);font-weight:500;font-size:28px;line-height:1.1}
+.p-texte p{margin-top:12px;font-size:calc(17px * var(--echelle));line-height:1.45;color:rgba(242,235,221,.92)}
+.p-temps{font-size:14px;color:var(--cendre);font-variant-numeric:tabular-nums}
+.p-bas{display:flex;gap:10px;margin-top:14px}
+.p-bas .bt{padding:0 18px;color:var(--ivoire)}
+#pratique .p-fin{margin:auto 0;width:100%;max-width:380px}
+.p-fin h2{font-family:var(--serif);font-weight:500;font-size:34px;line-height:1.08;margin-top:6px}
+.p-fin .q{font-size:calc(23px * var(--echelle));margin-top:26px}
+.p-fin .ref{margin-top:10px}
+.p-fin .actes{justify-content:center;margin-top:18px}
+.p-fin .plein{margin-top:30px}
+
 /* Petits boutons, zone de toucher étendue dans les marges libres. */
 .rond,.pastille,.petit,.bt,.f-tete .fermer,.segments button{position:relative}
 .rond::after,.pastille::after,.petit::after,.bt::after,.f-tete .fermer::after,.segments button::after{content:"";position:absolute;inset:-6px 0}
@@ -282,11 +338,13 @@ h3{font-size:20px;font-weight:650;letter-spacing:-.01em}
     </div>
     <div id="fil-rang" aria-hidden="true"><div class="piste"><i></i></div><small></small></div>
   </main>
+  <main class="vue" id="vue-med" aria-label="Méditer"></main>
   <main class="vue" id="vue-bib" aria-label="Bibliothèque"></main>
 
   <nav id="onglets" aria-label="Sections">
     <button data-a="onglet" data-v="auj"></button>
     <button data-a="onglet" data-v="fil"></button>
+    <button data-a="onglet" data-v="med"></button>
     <button data-a="onglet" data-v="bib"></button>
   </nav>
 
@@ -295,9 +353,10 @@ h3{font-size:20px;font-weight:650;letter-spacing:-.01em}
     <div class="f-tete"><button class="fermer" data-a="fermer">Fermer</button><h2 id="f-titre"></h2></div>
     <div id="f-corps"></div>
   </section>
+  <section id="pratique" role="dialog" aria-modal="true" aria-label="Séance de méditation" hidden></section>
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
-<script src="data.js?v=706347e730c4"></script>
-<script src="app.js?v=a8eafb1466d7"></script>
+<script src="data.js?v=f3c6868465bf"></script>
+<script src="app.js?v=a42f4279678d"></script>
 </body>
 </html>
